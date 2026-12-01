@@ -1,0 +1,14 @@
+---
+passage_id: nagarjuna-emptiness-causation
+source_text: "Neither from itself nor from another, nor from both, nor without a cause, does anything whatever anywhere arise. If an effect already existed in its own nature, producing it again would be pointless. If it arose from something wholly other, anything could arise from anything else. If neither self-production nor other-production holds, their combination inherits both defects, and uncaused arising destroys all order. Therefore no phenomenon arises with independent self-essence."
+---
+
+# Propositions
+[P1]: Self-causation is impossible because an effect that already exists in its own nature needs no further production. {type: explicit_premise, credence: 0.9000, speaker: "Nagarjuna", span: 113..199, quote: "If an effect already existed in its own nature, producing it again would be pointless."}
+[P2]: Production from something wholly other fails because with no intrinsic link, anything could arise from anything else. {type: explicit_premise, credence: 0.8600, speaker: "Nagarjuna", span: 200..281, quote: "If it arose from something wholly other, anything could arise from anything else."}
+[P3]: Joint causation and uncaused arising both fail by inheriting prior defects or destroying causal regularity. {type: explicit_premise, credence: 0.8800, speaker: "Nagarjuna", span: 282..418, quote: "If neither self-production nor other-production holds, their combination inherits both defects, and uncaused arising destroys all order."}
+[E1]: The four tetralemma horns (self, other, both, or neither) exhaust every coherent mode of intrinsic self-existent origination. {type: enthymeme, credence: 0.8000, speaker: "Nagarjuna (Implicit)"}
+[C]: Therefore, no phenomenon arises with independent self-essence (all conditioned phenomena are empty of svabhava). {type: thesis, credence: 0.0000, speaker: "Nagarjuna", span: 419..480, quote: "Therefore no phenomenon arises with independent self-essence."}
+
+# Support Hyperedges
+<H1>: [P1] & [P2] & [P3] & [E1] +> [C] {weight: 0.9500, scheme: modus_tollens}
