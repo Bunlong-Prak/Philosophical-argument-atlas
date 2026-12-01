@@ -1,0 +1,23 @@
+---
+passage_id: mencius-xunzi-artifice-lens
+target_passage_id: mencius-four-sprouts
+lens_title: "Xunzi Acquired Artifice Critique"
+lens_summary: "Applies Xunzi's Xing E counter-reading, arguing fleeting emotional alarm is a raw reflex rather than cultivated moral virtue (li) and undercutting Mencius's innate-goodness bridge."
+source_text: "If men suddenly see a child about to fall into a well, they will without exception experience a feeling of alarm and distress. They will feel so, not as a ground on which they may gain the favour of the child's parents, nor as a ground on which they may seek the praise of their neighbours and friends. From this case we may perceive that the feeling of commiseration is essential to man, and is the principle of benevolence."
+---
+
+# Propositions
+[P1]: Humans witnessing a child about to fall into a well experience sudden alarm and distress. {type: explicit_premise, credence: 0.9400, speaker: "Mencius", span: 0..126, quote: "If men suddenly see a child about to fall into a well, they will without exception experience a feeling of alarm and distress."}
+[P2]: That immediate emotional jolt occurs before calculating parental favor or social praise. {type: explicit_premise, credence: 0.9000, speaker: "Mencius", span: 127..302, quote: "They will feel so, not as a ground on which they may gain the favour of the child's parents, nor as a ground on which they may seek the praise of their neighbours and friends."}
+[E1]: A spontaneous jolt of distress demonstrates innate moral goodness in human nature. {type: enthymeme, credence: 0.7800, speaker: "Mencius (Implicit)"}
+[E_xunzi]: Fleeting involuntary alarm is an unstable biological impulse that collapses under scarcity; genuine benevolence is acquired artifice (wei) shaped by deliberate ritual education and moral norms. {type: enthymeme, credence: 0.8800, speaker: "Xunzi (Implicit)"}
+[C]: Therefore, the feeling of commiseration is essential to human nature and forms the innate root of benevolence (ren). {type: thesis, credence: 0.0000, speaker: "Mencius", span: 339..425, quote: "the feeling of commiseration is essential to man, and is the principle of benevolence."}
+
+# Support Hyperedges
+<H1>: [P1] & [P2] & [E1] +> [C] {weight: 0.9400, scheme: sign_or_evidence}
+
+# Rebutting Attacks
+<R_xunzi>: [E_xunzi] -> [E1] {weight: 0.9000}
+
+# Undercutting Attacks
+<UND_xunzi>: [E_xunzi] _> <H1> {weight: 0.8500}

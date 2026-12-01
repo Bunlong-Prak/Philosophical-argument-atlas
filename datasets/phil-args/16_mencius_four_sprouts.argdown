@@ -1,0 +1,13 @@
+---
+passage_id: mencius-four-sprouts
+source_text: "If men suddenly see a child about to fall into a well, they will without exception experience a feeling of alarm and distress. They will feel so, not as a ground on which they may gain the favour of the child's parents, nor as a ground on which they may seek the praise of their neighbours and friends. From this case we may perceive that the feeling of commiseration is essential to man, and is the principle of benevolence."
+---
+
+# Propositions
+[P1]: Any human who suddenly sees a child about to fall into a well feels immediate alarm and distress. {type: explicit_premise, credence: 0.9400, speaker: "Mencius", span: 0..126, quote: "If men suddenly see a child about to fall into a well, they will without exception experience a feeling of alarm and distress."}
+[P2]: That spontaneous reaction is not calculated to win favor from the child's parents or praise from neighbors. {type: explicit_premise, credence: 0.9000, speaker: "Mencius", span: 127..302, quote: "They will feel so, not as a ground on which they may gain the favour of the child's parents, nor as a ground on which they may seek the praise of their neighbours and friends."}
+[E1]: An uncalculated, universal impulse of distress at another's peril reveals an innate moral sprout rather than a learned egoistic habit. {type: enthymeme, credence: 0.7800, speaker: "Mencius (Implicit)"}
+[C]: Therefore, the feeling of commiseration is essential to human nature and forms the innate root of benevolence (ren). {type: thesis, credence: 0.0000, speaker: "Mencius", span: 339..425, quote: "the feeling of commiseration is essential to man, and is the principle of benevolence."}
+
+# Support Hyperedges
+<H1>: [P1] & [P2] & [E1] +> [C] {weight: 0.9400, scheme: sign_or_evidence}
