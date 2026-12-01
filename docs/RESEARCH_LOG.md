@@ -250,4 +250,29 @@ This document records all architectural decisions, mathematical formulations, em
   - Gold philosophical bridge premise ranked **#1 in `5 / 5` (`100.0%`)** passages: Descartes (`+0.512`), Hume (`+0.299`), Dostoevsky (`+0.844`), Aristotle (`+0.569`), and Spinoza (`+0.880`).
 
 ### 3. Mobile Layout Bug Caught & Fixed During `PhilArgs-12` Browser Audit
-- **Long `<option>` Label Overflow on 390px Viewport:** Expanding `<select id="passage-select">` to `PhilArgs-12` introduced longer titles (`"Epicurus: Hume Problem Of Evil (6 nodes)"`), whose intrinsic width pushed `.atlas-brand-group` slightly past `390px` when `.atlas-select` lacked `flex: 1 1 auto; min-inline-size: 0`. Adding `flex: 1 1 auto; min-inline-size: 0; max-inline-size: 100%` on `.atlas-select`, `flex-wrap: wrap` on `.atlas-metrics-bar`, and positioning `.copy-status-tip` as an `opacity`-toggled overlay bubble resolved mobile overflow across all three tabs.
+- **Long `<option>` Label Overflow on 390px Viewport:** Expanding `<select id="passage-select">` to `PhilArgs-12` introduced longer titles (`"Epicurus: Hume Problem Of Evil (6 nodes)"`), whose intrinsic width pushed `.atlas-brand-group` slightly past `390px` when `.atlas-select` lacked `flex: 1 1 auto; min-inline-size: 0`. Adding `flex: 1 1 auto; min-inline-size: 0; max-inline-size: 100%` on `.atlas-select`, `flex-wrap: wrap` on `.atlas-metrics-bar`, `grid-template-columns: minmax(0, 1fr)` on `.atlas-shell`, and positioning `.copy-status-tip` as an `opacity`-toggled overlay bubble resolved mobile overflow across all three tabs.
+
+---
+
+## Release v0.3.0: Multi-Semantics Engine (`DF-QuAD`, `QuadraticEnergy`, `EulerBased`), `PhilArgs-16` Global Corpus, Tipping Curves, and Offline Export
+- **Date:** 2026-11-30
+- **Status:** Implemented & Empirically Verified across 15 atomic commits (`10/10` Rust workspace tests, `10/10` pytest, `24/24` strict-span `.argdown` files, `48/48` multi-semantics convergence, `0` `impeccable detect` findings, Playwright desktop + `390px` mobile checks passing)
+
+### 1. Components Implemented
+1. **Multi-Semantics Gradual Solver (`crates/atlas-core/src/gradual.rs`, `atlas-cli`, `atlas-wasm`, FastAPI):**
+   - Added `GradualSemantics` (`DfQuad`, `QuadraticEnergy` after Potyka KR 2018, and bipolar `EulerBased` after Amgoud & Ben-Naim 2017 / Potyka 2019) using additive net energy $E(a) = \sum \tau(e) - \sum w_b \sigma(b)$ so derived claims initialized at $v_0 = 0.0$ still receive smooth monotonic support and collapse identically to `0.0000` when a conjunctive premise is knocked out.
+   - Exposed `--semantics` in `atlas-cli`, backward-compatible `atlas_solve_json_v2` / `atlas_parse_argdown_v2` in `atlas-wasm`, and `semantics` request parameters in FastAPI `/solve` and `/parse-argdown`.
+2. **Global Corpus Expansion (`PhilArgs-16` + `8` Hermeneutic Lenses):**
+   - Added Nagarjuna's tetralemma (`13_nagarjuna_emptiness_causation.argdown`), Ibn Sina's *Floating Man* (`14_ibn_sina_floating_man.argdown`), Locke's personal identity (`15_locke_personal_identity.argdown`) paired with Thomas Reid's *Brave Officer* lens (`0.71 -> 0.03`), and Mencius's *Child at the Well* (`16_mencius_four_sprouts.argdown`) paired with Xunzi's *Acquired Artifice* lens (`0.73 -> 0.04`).
+   - Regenerated `web/public/corpus-bundle.json` (`517.7 KB`: 16 passages, 8 lenses, 131 `BAAI/bge-small-en-v1.5` vectors).
+3. **Interactive Workbench Power Features (`web/`):**
+   - Added **Gradual Semantics** selector synced with `?sem=...` Share URLs.
+   - Added `SensitivityCurve.tsx`, sweeping the active or #1 knockout assumption across 11 points (`0.0` to `1.0`) via `atlas-wasm` in `<1 ms` inside an accessible `<figure>` / `<svg role="img">` + `<title>` + `<figcaption>`.
+   - Added lossless client-side `.argdown` and JSON download controls (`exportGraph.ts` + `SourceReader.tsx`) reflecting live slider values offline.
+
+### 2. Empirical Finding: Multi-Hop Attenuation in Zero-Prior Quadratic Energy Models (`eval_full_benchmark.py`)
+- Across all `16` passages x `3` gradual semantics (`48/48` `100.0%` fixed-point convergence):
+  - Flat-graph knockout ablation reached **`13 / 13` (`100.0%`)** false thesis survivals (`> 0.86`) when the #1 minimal knockout premise is dropped, vs. `0 / 13` (`0.0000`) in `atlas-core`.
+  - Median native Rust solve latency across `PhilArgs-16`: **`44 µs`** (mean `44.6 µs`, range `34 µs` to `66 µs`).
+  - Hermeneutic Prism across all `8` rival lenses ($\tau = 0.72$): Mean `Explicit Node F1 = 0.896` vs. Mean `Enthymeme F1 = 0.600`.
+  - On single-hop arguments (e.g., Hume, Mill, Nagarjuna, Locke, Mencius), `DF-QuAD`, `EulerBased`, and `QuadraticEnergy` agree cleanly in ranking (`DF-QuAD` > `EulerBased` > `QEM`). On multi-hop zero-prior serial chains like Dostoevsky's 3-hop *Rebellion* ($P_1 \wedge E_1 \to P_2 \to P_3 \to C$), however, `QuadraticEnergy` applies $h(E) = \frac{E^2}{1 + E^2}$ three consecutive times, squaring transmission at every hop (`0.7125` in `DF-QuAD` -> `0.3202` in `EulerBased` -> `0.0140` in `QuadraticEnergy`). This explains why linear `DF-QuAD` remains better calibrated as the default semantics for multi-hop deductive philosophical chains while `QuadraticEnergy` and `EulerBased` provide steeper attenuation for convergent evidential weighing.

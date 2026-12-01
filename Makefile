@@ -4,8 +4,8 @@ help:
 	@echo "Argument Atlas commands:"
 	@echo "  make test       Run Rust, Python, and Next.js checks"
 	@echo "  make wasm       Compile atlas-core to web/public/atlas_wasm.wasm"
-	@echo "  make bundle     Export PhilArgs-12 + BGE vectors to web/public/corpus-bundle.json"
-	@echo "  make benchmark  Run the full PhilArgs-12 ablation & alignment benchmark"
+	@echo "  make bundle     Export PhilArgs-16 + BGE vectors to web/public/corpus-bundle.json"
+	@echo "  make benchmark  Run the full PhilArgs-16 ablation, alignment & multi-semantics benchmark"
 	@echo "  make dev-api    Start local FastAPI server on port 8000"
 	@echo "  make dev-web    Start Next.js Workbench on port 3000"
 
