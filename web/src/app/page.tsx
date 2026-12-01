@@ -11,6 +11,7 @@ import { loadStaticCorpusBundle } from "@/lib/staticBundle";
 import { getAtlasWasm, solveGraphWasm } from "@/lib/wasmSolver";
 import type {
   ArgumentHypergraph,
+  GradualSemantics,
   HermeneuticLensDetail,
   PassageDetail,
   PassageSummary,
@@ -55,6 +56,7 @@ export default function WorkbenchPage() {
   const [report, setReport] = useState<SolverReport | null>(null);
   const [argdownText, setArgdownText] = useState<string>("");
   const [tNorm, setTNorm] = useState<"godel" | "product">("godel");
+  const [semantics, setSemantics] = useState<GradualSemantics>("df_quad");
   const [activeTab, setActiveTab] = useState<ActiveTab>("workbench");
   const [showEnthymemes, setShowEnthymemes] = useState<boolean>(true);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export default function WorkbenchPage() {
   const lastCopyMsgRef = useRef<string>("");
   const pendingUrlStateRef = useRef<{
     norm?: "godel" | "product";
+    semantics?: GradualSemantics;
     credences?: Map<string, number>;
   } | null>(null);
   const workbenchTabRef = useRef<HTMLButtonElement | null>(null);
@@ -88,6 +91,7 @@ export default function WorkbenchPage() {
       const urlPassage = params.get("passage");
       const urlTab = params.get("tab");
       const urlNorm = params.get("norm");
+      const urlSem = params.get("sem");
       const urlCreds = params.get("c");
 
       if (urlTab === "workbench" || urlTab === "prism" || urlTab === "lab") {
@@ -106,9 +110,14 @@ export default function WorkbenchPage() {
           }
         }
       }
-      if (urlNorm === "product" || urlNorm === "godel" || credMap.size > 0) {
+      const parsedSem: GradualSemantics | undefined =
+        urlSem === "quadratic_energy" || urlSem === "euler_based" || urlSem === "df_quad"
+          ? urlSem
+          : undefined;
+      if (urlNorm === "product" || urlNorm === "godel" || parsedSem || credMap.size > 0) {
         pendingUrlStateRef.current = {
           norm: urlNorm === "product" ? "product" : urlNorm === "godel" ? "godel" : undefined,
+          semantics: parsedSem,
           credences: credMap.size > 0 ? credMap : undefined,
         };
       }
@@ -185,9 +194,11 @@ export default function WorkbenchPage() {
         const pending = pendingUrlStateRef.current;
         pendingUrlStateRef.current = null;
         const appliedNorm = pending?.norm ?? "godel";
+        const appliedSem = pending?.semantics ?? "df_quad";
         setTNorm(appliedNorm);
+        setSemantics(appliedSem);
 
-        if (pending && (pending.credences || appliedNorm !== "godel")) {
+        if (pending && (pending.credences || appliedNorm !== "godel" || appliedSem !== "df_quad")) {
           const patchedGraph: ArgumentHypergraph = pending.credences
             ? {
                 ...detail.hypergraph,
@@ -204,6 +215,7 @@ export default function WorkbenchPage() {
               strictSpans: Boolean(patchedGraph.source_text),
               threshold: 0.5,
               tNorm: appliedNorm,
+              semantics: appliedSem,
             });
             if (!cancelled) {
               setSolverModeLabel("Wasm");
@@ -231,19 +243,24 @@ export default function WorkbenchPage() {
   }, [selectedId]);
 
   const runLiveSolve = useCallback(
-    async (nextGraph: ArgumentHypergraph, nextNorm: "godel" | "product") => {
+    async (
+      nextGraph: ArgumentHypergraph,
+      nextNorm: "godel" | "product",
+      nextSemantics: GradualSemantics,
+    ) => {
       try {
         const wasmReport = await solveGraphWasm(nextGraph, {
           strictSpans: Boolean(nextGraph.source_text),
           threshold: 0.5,
           tNorm: nextNorm,
+          semantics: nextSemantics,
         });
         setSolverModeLabel("Wasm");
         setReport(wasmReport);
         if (wasmReport.thesis_id) {
           const score = wasmReport.gradual_df_quad.node_acceptability[wasmReport.thesis_id];
           setLiveStatus(
-            `Solved via WebAssembly in ${wasmReport.solve_time_microseconds} microseconds. Thesis ${wasmReport.thesis_id} acceptability ${score.toFixed(2)}.`,
+            `Solved via WebAssembly (${nextSemantics}) in ${wasmReport.solve_time_microseconds} microseconds. Thesis ${wasmReport.thesis_id} acceptability ${score.toFixed(2)}.`,
           );
         }
         return;
@@ -265,6 +282,7 @@ export default function WorkbenchPage() {
             strict_spans: Boolean(nextGraph.source_text),
             threshold: 0.5,
             t_norm: nextNorm,
+            semantics: nextSemantics,
           }),
         });
         if (!resp.ok) {
@@ -301,6 +319,9 @@ export default function WorkbenchPage() {
     }
     if (tNorm !== "godel") {
       shareUrl.searchParams.set("norm", tNorm);
+    }
+    if (semantics !== "df_quad") {
+      shareUrl.searchParams.set("sem", semantics);
     }
     if (graph && originalGraph && selectedId !== "__custom__") {
       const origMap = new Map(originalGraph.nodes.map((n) => [n.id, n.base_credence]));
@@ -344,7 +365,7 @@ export default function WorkbenchPage() {
       setCopyState("idle");
       setCopyTipText("");
     }, 2000);
-  }, [selectedId, activeTab, tNorm, graph, originalGraph]);
+  }, [selectedId, activeTab, tNorm, semantics, graph, originalGraph]);
 
   const handleChangeCredence = useCallback(
     (nodeId: string, newCredence: number) => {
@@ -356,9 +377,9 @@ export default function WorkbenchPage() {
         ),
       };
       setGraph(updated);
-      runLiveSolve(updated, tNorm);
+      runLiveSolve(updated, tNorm, semantics);
     },
-    [graph, tNorm, runLiveSolve],
+    [graph, tNorm, semantics, runLiveSolve],
   );
 
   const handleApplyKnockout = useCallback(
@@ -372,25 +393,35 @@ export default function WorkbenchPage() {
         ),
       };
       setGraph(updated);
-      runLiveSolve(updated, tNorm);
+      runLiveSolve(updated, tNorm, semantics);
     },
-    [graph, tNorm, runLiveSolve],
+    [graph, tNorm, semantics, runLiveSolve],
   );
 
   const handleResetAll = useCallback(() => {
     if (!originalGraph) return;
     setGraph(originalGraph);
-    runLiveSolve(originalGraph, tNorm);
-  }, [originalGraph, tNorm, runLiveSolve]);
+    runLiveSolve(originalGraph, tNorm, semantics);
+  }, [originalGraph, tNorm, semantics, runLiveSolve]);
 
   const handleChangeTNorm = useCallback(
     (norm: "godel" | "product") => {
       setTNorm(norm);
       if (graph) {
-        runLiveSolve(graph, norm);
+        runLiveSolve(graph, norm, semantics);
       }
     },
-    [graph, runLiveSolve],
+    [graph, semantics, runLiveSolve],
+  );
+
+  const handleChangeSemantics = useCallback(
+    (nextSem: GradualSemantics) => {
+      setSemantics(nextSem);
+      if (graph) {
+        runLiveSolve(graph, tNorm, nextSem);
+      }
+    },
+    [graph, tNorm, runLiveSolve],
   );
 
   const activeNodeId = hoveredNodeId ?? selectedNodeId;
@@ -588,11 +619,13 @@ export default function WorkbenchPage() {
                     originalGraph={originalGraph}
                     report={report}
                     tNorm={tNorm}
+                    semantics={semantics}
                     activeNodeId={activeNodeId}
                     onChangeCredence={handleChangeCredence}
                     onApplyKnockout={handleApplyKnockout}
                     onResetAll={handleResetAll}
                     onChangeTNorm={handleChangeTNorm}
+                    onChangeSemantics={handleChangeSemantics}
                     onHoverNode={setHoveredNodeId}
                   />
                 </div>
@@ -622,6 +655,7 @@ export default function WorkbenchPage() {
                 setHoveredNodeId(null);
                 setSelectedNodeId(null);
                 setTNorm("godel");
+                setSemantics("df_quad");
                 setErrorMsg(null);
                 setLoading(false);
                 setActiveTab("workbench");
@@ -647,6 +681,7 @@ export default function WorkbenchPage() {
                 setHoveredNodeId(null);
                 setSelectedNodeId(null);
                 setTNorm("godel");
+                setSemantics("df_quad");
                 setErrorMsg(null);
                 setLoading(false);
                 setActiveTab("workbench");

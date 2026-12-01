@@ -2,18 +2,25 @@
 
 import React from "react";
 import { RotateCcw, Zap } from "lucide-react";
-import type { ArgumentHypergraph, MinimalKnockout, SolverReport } from "@/lib/types";
+import type {
+  ArgumentHypergraph,
+  GradualSemantics,
+  MinimalKnockout,
+  SolverReport,
+} from "@/lib/types";
 
 interface ApparatusInspectorProps {
   graph: ArgumentHypergraph;
   originalGraph: ArgumentHypergraph;
   report: SolverReport;
   tNorm: "godel" | "product";
+  semantics: GradualSemantics;
   activeNodeId: string | null;
   onChangeCredence: (nodeId: string, newCredence: number) => void;
   onApplyKnockout: (nodeIds: string[]) => void;
   onResetAll: () => void;
   onChangeTNorm: (norm: "godel" | "product") => void;
+  onChangeSemantics: (semantics: GradualSemantics) => void;
   onHoverNode: (id: string | null) => void;
 }
 
@@ -22,11 +29,13 @@ export function ApparatusInspector({
   originalGraph,
   report,
   tNorm,
+  semantics,
   activeNodeId,
   onChangeCredence,
   onApplyKnockout,
   onResetAll,
   onChangeTNorm,
+  onChangeSemantics,
   onHoverNode,
 }: ApparatusInspectorProps) {
   const derivedTargets = new Set(graph.support_hyperedges.map((e) => e.conclusion));
@@ -277,7 +286,29 @@ export function ApparatusInspector({
           gap: "0.65rem",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+          <label htmlFor="semantics-select" style={{ fontSize: "0.82rem", fontWeight: 600 }}>
+            Gradual Semantics
+          </label>
+          <select
+            id="semantics-select"
+            className="atlas-select"
+            value={semantics}
+            onChange={(e) => onChangeSemantics(e.target.value as GradualSemantics)}
+            style={{
+              flex: "0 1 auto",
+              minBlockSize: "30px",
+              fontSize: "0.8rem",
+              padding: "0.2rem 0.5rem",
+            }}
+          >
+            <option value="df_quad">DF-QuAD (Linear)</option>
+            <option value="quadratic_energy">Quadratic Energy</option>
+            <option value="euler_based">Euler-based</option>
+          </select>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
           <label htmlFor="tnorm-select" style={{ fontSize: "0.82rem", fontWeight: 600 }}>
             Conjunction T-Norm
           </label>
@@ -286,7 +317,12 @@ export function ApparatusInspector({
             className="atlas-select"
             value={tNorm}
             onChange={(e) => onChangeTNorm(e.target.value as "godel" | "product")}
-            style={{ minBlockSize: "30px", fontSize: "0.8rem", padding: "0.2rem 0.5rem" }}
+            style={{
+              flex: "0 1 auto",
+              minBlockSize: "30px",
+              fontSize: "0.8rem",
+              padding: "0.2rem 0.5rem",
+            }}
           >
             <option value="godel">Gödel min</option>
             <option value="product">Product</option>

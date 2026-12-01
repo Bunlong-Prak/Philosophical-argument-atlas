@@ -51,7 +51,10 @@ export interface ArgumentHypergraph {
   undercutting_attacks: UndercuttingAttack[];
 }
 
+export type GradualSemantics = "df_quad" | "quadratic_energy" | "euler_based";
+
 export interface GradualEvaluation {
+  semantics?: GradualSemantics;
   node_acceptability: Record<string, number>;
   hyperedge_transmission: Record<string, number>;
   iterations: number;

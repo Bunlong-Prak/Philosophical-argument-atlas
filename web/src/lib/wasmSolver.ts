@@ -1,4 +1,9 @@
-import type { ArgumentHypergraph, PassageDetail, SolverReport } from "./types";
+import type {
+  ArgumentHypergraph,
+  GradualSemantics,
+  PassageDetail,
+  SolverReport,
+} from "./types";
 
 interface AtlasWasmExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
@@ -13,6 +18,14 @@ interface AtlasWasmExports extends WebAssembly.Exports {
     threshold: number,
     useProduct: number,
   ) => number;
+  atlas_solve_json_v2: (
+    inPtr: number,
+    inLen: number,
+    strictSpans: number,
+    threshold: number,
+    useProduct: number,
+    semanticsCode: number,
+  ) => number;
   atlas_parse_argdown: (
     inPtr: number,
     inLen: number,
@@ -20,6 +33,20 @@ interface AtlasWasmExports extends WebAssembly.Exports {
     threshold: number,
     useProduct: number,
   ) => number;
+  atlas_parse_argdown_v2: (
+    inPtr: number,
+    inLen: number,
+    strictSpans: number,
+    threshold: number,
+    useProduct: number,
+    semanticsCode: number,
+  ) => number;
+}
+
+function semanticsToCode(semantics?: GradualSemantics): number {
+  if (semantics === "quadratic_energy") return 1;
+  if (semantics === "euler_based") return 2;
+  return 0;
 }
 
 const utf8Encoder = new TextEncoder();
@@ -83,6 +110,7 @@ export async function solveGraphWasm(
     strictSpans?: boolean;
     threshold?: number;
     tNorm?: "godel" | "product";
+    semantics?: GradualSemantics;
   } = {},
 ): Promise<SolverReport> {
   const exports = cachedExports ?? (await getAtlasWasm());
@@ -90,19 +118,29 @@ export async function solveGraphWasm(
   const strictFlag = (options.strictSpans ?? Boolean(graph.source_text)) ? 1 : 0;
   const threshold = options.threshold ?? 0.5;
   const prodFlag = options.tNorm === "product" ? 1 : 0;
+  const semCode = semanticsToCode(options.semantics);
 
   const t0 = performance.now();
   const inPtr = exports.atlas_alloc(payloadBytes.byteLength);
   let rc = 1;
   try {
     new Uint8Array(exports.memory.buffer, inPtr, payloadBytes.byteLength).set(payloadBytes);
-    rc = exports.atlas_solve_json(
-      inPtr,
-      payloadBytes.byteLength,
-      strictFlag,
-      threshold,
-      prodFlag,
-    );
+    rc = exports.atlas_solve_json_v2
+      ? exports.atlas_solve_json_v2(
+          inPtr,
+          payloadBytes.byteLength,
+          strictFlag,
+          threshold,
+          prodFlag,
+          semCode,
+        )
+      : exports.atlas_solve_json(
+          inPtr,
+          payloadBytes.byteLength,
+          strictFlag,
+          threshold,
+          prodFlag,
+        );
   } finally {
     exports.atlas_dealloc(inPtr, payloadBytes.byteLength);
   }
@@ -123,6 +161,7 @@ export async function parseArgdownWasm(
     strictSpans?: boolean;
     threshold?: number;
     tNorm?: "godel" | "product";
+    semantics?: GradualSemantics;
   } = {},
 ): Promise<PassageDetail> {
   const exports = cachedExports ?? (await getAtlasWasm());
@@ -130,19 +169,29 @@ export async function parseArgdownWasm(
   const strictFlag = (options.strictSpans ?? true) ? 1 : 0;
   const threshold = options.threshold ?? 0.5;
   const prodFlag = options.tNorm === "product" ? 1 : 0;
+  const semCode = semanticsToCode(options.semantics);
 
   const t0 = performance.now();
   const inPtr = exports.atlas_alloc(payloadBytes.byteLength);
   let rc = 1;
   try {
     new Uint8Array(exports.memory.buffer, inPtr, payloadBytes.byteLength).set(payloadBytes);
-    rc = exports.atlas_parse_argdown(
-      inPtr,
-      payloadBytes.byteLength,
-      strictFlag,
-      threshold,
-      prodFlag,
-    );
+    rc = exports.atlas_parse_argdown_v2
+      ? exports.atlas_parse_argdown_v2(
+          inPtr,
+          payloadBytes.byteLength,
+          strictFlag,
+          threshold,
+          prodFlag,
+          semCode,
+        )
+      : exports.atlas_parse_argdown(
+          inPtr,
+          payloadBytes.byteLength,
+          strictFlag,
+          threshold,
+          prodFlag,
+        );
   } finally {
     exports.atlas_dealloc(inPtr, payloadBytes.byteLength);
   }
