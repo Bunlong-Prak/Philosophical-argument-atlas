@@ -1,0 +1,23 @@
+---
+passage_id: locke-reid-brave-officer-lens
+target_passage_id: locke-personal-identity
+lens_title: "Thomas Reid Brave Officer Critique"
+lens_summary: "Introduces Thomas Reid's Brave Officer counterexample, showing memory continuity violates transitivity of numerical identity and undercuts Locke's memory criterion."
+source_text: "Since consciousness always accompanies thinking, and it is that which makes every one to be what he calls self, and thereby distinguishes himself from all other thinking things, in this alone consists personal identity, that is, the sameness of a rational being: and as far as this consciousness can be extended backwards to any past action or thought, so far reaches the identity of that person."
+---
+
+# Propositions
+[P1]: Reflexive consciousness accompanies thinking and marks each self apart from other thinkers. {type: explicit_premise, credence: 0.9200, speaker: "John Locke", span: 6..176, quote: "consciousness always accompanies thinking, and it is that which makes every one to be what he calls self, and thereby distinguishes himself from all other thinking things"}
+[P2]: Conscious memory reaches back selectively to some past actions while forgetting earlier ones. {type: explicit_premise, credence: 0.8500, speaker: "John Locke", span: 267..396, quote: "as far as this consciousness can be extended backwards to any past action or thought, so far reaches the identity of that person."}
+[E1]: Psychological memory continuity suffices as a transitive criterion for numerical identity across time. {type: enthymeme, credence: 0.7600, speaker: "John Locke (Implicit)"}
+[E_reid]: In Reid's Brave Officer case, the elderly general remembers the brave officer who remembered the flogged boy, yet forgets the boy, proving direct memory violates the transitivity of identity. {type: enthymeme, credence: 0.9000, speaker: "Thomas Reid (Implicit)"}
+[C]: Personal identity consists solely in continuity of consciousness across time. {type: thesis, credence: 0.0000, speaker: "John Locke", span: 178..261, quote: "in this alone consists personal identity, that is, the sameness of a rational being"}
+
+# Support Hyperedges
+<H1>: [P1] & [P2] & [E1] +> [C] {weight: 0.9400, scheme: sign_or_evidence}
+
+# Rebutting Attacks
+<R_reid>: [E_reid] -> [E1] {weight: 0.9200}
+
+# Undercutting Attacks
+<UND_reid>: [E_reid] _> <H1> {weight: 0.8800}

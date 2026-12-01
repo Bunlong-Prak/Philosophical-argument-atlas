@@ -1,0 +1,13 @@
+---
+passage_id: locke-personal-identity
+source_text: "Since consciousness always accompanies thinking, and it is that which makes every one to be what he calls self, and thereby distinguishes himself from all other thinking things, in this alone consists personal identity, that is, the sameness of a rational being: and as far as this consciousness can be extended backwards to any past action or thought, so far reaches the identity of that person."
+---
+
+# Propositions
+[P1]: Reflexive consciousness always accompanies thinking and distinguishes each self from all other thinking beings. {type: explicit_premise, credence: 0.9200, speaker: "John Locke", span: 6..176, quote: "consciousness always accompanies thinking, and it is that which makes every one to be what he calls self, and thereby distinguishes himself from all other thinking things"}
+[P2]: A person extends back in time strictly as far as conscious memory reaches past actions or thoughts. {type: explicit_premise, credence: 0.8500, speaker: "John Locke", span: 267..396, quote: "as far as this consciousness can be extended backwards to any past action or thought, so far reaches the identity of that person."}
+[E1]: Psychological continuity of memory is a consistent, transitive criterion that tracks numerical identity across time without relying on an unchanging soul substance. {type: enthymeme, credence: 0.7600, speaker: "John Locke (Implicit)"}
+[C]: Personal identity consists solely in continuity of consciousness across time. {type: thesis, credence: 0.0000, speaker: "John Locke", span: 178..261, quote: "in this alone consists personal identity, that is, the sameness of a rational being"}
+
+# Support Hyperedges
+<H1>: [P1] & [P2] & [E1] +> [C] {weight: 0.9400, scheme: sign_or_evidence}
