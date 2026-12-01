@@ -12,9 +12,24 @@ pub enum ConjunctiveNorm {
     Product,
 }
 
-/// Configuration for the Hypergraph `DF-QuAD` continuous gradual semantics solver.
+/// Gradual argumentation semantics used to aggregate incoming support and attack strengths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GradualSemantics {
+    /// Discontinuity-Free Quantitative Argumentation Debate (Rago et al., KR 2016).
+    #[default]
+    DfQuad,
+    /// Bipolar Quadratic Energy Model (Potyka, KR 2018): smooth quadratic energy interpolation.
+    QuadraticEnergy,
+    /// Bipolar Euler-based Semantics (Amgoud & Ben-Naim 2017; Potyka 2019): smooth exponential decay.
+    EulerBased,
+}
+
+/// Configuration for the Hypergraph continuous gradual semantics solver.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GradualSolverConfig {
+    #[serde(default)]
+    pub semantics: GradualSemantics,
     pub t_norm: ConjunctiveNorm,
     /// Maximum fixed-point iterations for cyclic dialectical graphs.
     pub max_iterations: usize,
@@ -29,6 +44,7 @@ pub struct GradualSolverConfig {
 impl Default for GradualSolverConfig {
     fn default() -> Self {
         Self {
+            semantics: GradualSemantics::DfQuad,
             t_norm: ConjunctiveNorm::GodelMinimum,
             max_iterations: 200,
             tolerance: 1e-7,
@@ -40,6 +56,9 @@ impl Default for GradualSolverConfig {
 /// Result of solving continuous gradual acceptability over an `ArgumentHypergraph`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GradualEvaluation {
+    /// Active gradual semantics used for this evaluation.
+    #[serde(default)]
+    pub semantics: GradualSemantics,
     /// Final dialectical acceptability score $\sigma^*(a) \in [0.0, 1.0]$ for each proposition node ID.
     pub node_acceptability: HashMap<String, f64>,
     /// Final effective transmission strength $\tau(e) \in [0.0, 1.0]$ for each support hyperedge ID
@@ -76,8 +95,49 @@ pub fn df_quad_combine(v0: f64, v_att: f64, v_sup: f64) -> f64 {
     score.clamp(0.0, 1.0)
 }
 
-/// Solves continuous acceptability propagation over a Bipolar Argumentation Hypergraph.
+/// Computes the Bipolar Quadratic Energy Model (Potyka, KR 2018) update for net energy
+/// $E = \sum \tau(e) - \sum w_b \sigma(b)$:
+///
+/// $$h(E) = \frac{E^2}{1 + E^2}$$
+#[inline]
+pub fn quadratic_energy_combine(v0: f64, energy: f64) -> f64 {
+    let impact = (energy * energy) / (1.0 + energy * energy);
+    let score = if energy <= 0.0 {
+        v0 - v0 * impact
+    } else {
+        v0 + (1.0 - v0) * impact
+    };
+    score.clamp(0.0, 1.0)
+}
+
+/// Computes Bipolar Euler-based semantics (Amgoud & Ben-Naim 2017; Potyka 2019) for net energy
+/// $E = \sum \tau(e) - \sum w_b \sigma(b)$:
+///
+/// $$\sigma_{\text{Euler}}(v_0, E) = \begin{cases}
+/// v_0 + (1 - v_0)(1 - e^{-E}) & \text{if } E > 0 \\
+/// v_0 \cdot e^{E} & \text{if } E \le 0
+/// \end{cases}$$
+#[inline]
+pub fn euler_based_combine(v0: f64, energy: f64) -> f64 {
+    let score = if energy <= 0.0 {
+        v0 * energy.exp()
+    } else {
+        v0 + (1.0 - v0) * (1.0 - (-energy).exp())
+    };
+    score.clamp(0.0, 1.0)
+}
+
+/// Backwards-compatible alias for `solve_gradual`.
 pub fn solve_df_quad(
+    graph: &ArgumentHypergraph,
+    config: &GradualSolverConfig,
+) -> Result<GradualEvaluation, HypergraphError> {
+    solve_gradual(graph, config)
+}
+
+/// Solves continuous acceptability propagation over a Bipolar Argumentation Hypergraph
+/// under the configured `GradualSemantics` (`DF-QuAD`, `QuadraticEnergy`, or `EulerBased`).
+pub fn solve_gradual(
     graph: &ArgumentHypergraph,
     config: &GradualSolverConfig,
 ) -> Result<GradualEvaluation, HypergraphError> {
@@ -180,21 +240,46 @@ pub fn solve_df_quad(
             let target_score = if !has_support && !has_attack {
                 base_scores[i]
             } else {
-                // Aggregate incoming support: $v_{\text{sup}}(a) = 1 - \prod_{e \in \text{Sup}(a)} (1 - \tau(e))$
-                let v_sup = 1.0
-                    - incoming_support_edges[i]
-                        .iter()
-                        .map(|&edge_i| 1.0 - edge_transmissions[edge_i])
-                        .product::<f64>();
+                match config.semantics {
+                    GradualSemantics::DfQuad => {
+                        // Aggregate incoming support: $v_{\text{sup}}(a) = 1 - \prod_{e \in \text{Sup}(a)} (1 - \tau(e))$
+                        let v_sup = 1.0
+                            - incoming_support_edges[i]
+                                .iter()
+                                .map(|&edge_i| 1.0 - edge_transmissions[edge_i])
+                                .product::<f64>();
 
-                // Aggregate incoming rebuttals: $v_{\text{att}}(a) = 1 - \prod_{b \in \text{Att}(a)} (1 - w_b \cdot \sigma(b))$
-                let v_att = 1.0
-                    - incoming_rebuttals[i]
-                        .iter()
-                        .map(|&(att_i, w)| (1.0 - w * current_scores[att_i]).clamp(0.0, 1.0))
-                        .product::<f64>();
+                        // Aggregate incoming rebuttals: $v_{\text{att}}(a) = 1 - \prod_{b \in \text{Att}(a)} (1 - w_b \cdot \sigma(b))$
+                        let v_att = 1.0
+                            - incoming_rebuttals[i]
+                                .iter()
+                                .map(|&(att_i, w)| (1.0 - w * current_scores[att_i]).clamp(0.0, 1.0))
+                                .product::<f64>();
 
-                df_quad_combine(base_scores[i], v_att, v_sup)
+                        df_quad_combine(base_scores[i], v_att, v_sup)
+                    }
+                    GradualSemantics::QuadraticEnergy | GradualSemantics::EulerBased => {
+                        // Net additive dialectical energy: $E(a) = \sum \tau(e) - \sum w_b \cdot \sigma(b)$
+                        let sum_sup: f64 = incoming_support_edges[i]
+                            .iter()
+                            .map(|&edge_i| edge_transmissions[edge_i])
+                            .sum();
+                        let sum_att: f64 = incoming_rebuttals[i]
+                            .iter()
+                            .map(|&(att_i, w)| (w * current_scores[att_i]).clamp(0.0, 1.0))
+                            .sum();
+                        let energy = sum_sup - sum_att;
+                        match config.semantics {
+                            GradualSemantics::QuadraticEnergy => {
+                                quadratic_energy_combine(base_scores[i], energy)
+                            }
+                            GradualSemantics::EulerBased => {
+                                euler_based_combine(base_scores[i], energy)
+                            }
+                            GradualSemantics::DfQuad => unreachable!(),
+                        }
+                    }
+                }
             };
 
             // Apply damped relaxation on cyclic graphs; if iteration == 1 and node only depends on
@@ -231,6 +316,7 @@ pub fn solve_df_quad(
         .collect();
 
     Ok(GradualEvaluation {
+        semantics: config.semantics,
         node_acceptability,
         hyperedge_transmission,
         iterations,

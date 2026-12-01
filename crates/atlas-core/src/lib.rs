@@ -9,7 +9,8 @@ mod tests {
     use crate::argdown::{parse_argdown, to_argdown};
     use crate::dung::{solve_hypergraph_dung, DungFramework, Label};
     use crate::gradual::{
-        df_quad_combine, solve_df_quad, ConjunctiveNorm, GradualSolverConfig,
+        df_quad_combine, euler_based_combine, quadratic_energy_combine, solve_df_quad,
+        solve_gradual, ConjunctiveNorm, GradualSemantics, GradualSolverConfig,
     };
     use crate::knockout::{find_minimal_knockouts, KnockoutConfig};
     use crate::model::{
@@ -649,5 +650,160 @@ mod tests {
                     < 1e-9
             );
         }
+    }
+
+    #[test]
+    fn test_quadratic_energy_and_euler_semantics_invariants_and_cycles() {
+        // 1. Derived claim (v0 = 0.0) supported by linked hyperedge {P1(1.0), E1(0.8)} -> C(0.0).
+        let mut graph = ArgumentHypergraph {
+            passage_id: "multi-semantics-check".to_string(),
+            source_text: None,
+            nodes: vec![
+                PropositionNode {
+                    id: "P1".to_string(),
+                    proposition: "Premise 1".to_string(),
+                    node_type: NodeType::ExplicitPremise,
+                    span: None,
+                    speaker: None,
+                    base_credence: 1.0,
+                },
+                PropositionNode {
+                    id: "E1".to_string(),
+                    proposition: "Enthymeme 1".to_string(),
+                    node_type: NodeType::Enthymeme,
+                    span: None,
+                    speaker: None,
+                    base_credence: 0.8,
+                },
+                PropositionNode {
+                    id: "C".to_string(),
+                    proposition: "Thesis".to_string(),
+                    node_type: NodeType::Thesis,
+                    span: None,
+                    speaker: None,
+                    base_credence: 0.0,
+                },
+            ],
+            support_hyperedges: vec![SupportHyperedge {
+                id: "H1".to_string(),
+                premises: vec!["P1".to_string(), "E1".to_string()],
+                conclusion: "C".to_string(),
+                weight: 1.0,
+                scheme: None,
+            }],
+            rebutting_attacks: vec![],
+            undercutting_attacks: vec![],
+        };
+
+        let eval_qem = solve_gradual(
+            &graph,
+            &GradualSolverConfig {
+                semantics: GradualSemantics::QuadraticEnergy,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let eval_euler = solve_gradual(
+            &graph,
+            &GradualSolverConfig {
+                semantics: GradualSemantics::EulerBased,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // QEM: E = 0.8 -> 0.8^2 / (1 + 0.8^2) = 0.64 / 1.64
+        assert_eq!(eval_qem.semantics, GradualSemantics::QuadraticEnergy);
+        assert!((eval_qem.node_acceptability["C"] - quadratic_energy_combine(0.0, 0.8)).abs() < 1e-6);
+        // Euler: E = 0.8 -> 1 - e^(-0.8)
+        assert_eq!(eval_euler.semantics, GradualSemantics::EulerBased);
+        assert!((eval_euler.node_acceptability["C"] - euler_based_combine(0.0, 0.8)).abs() < 1e-6);
+
+        // Knocking out E1 collapses C to 0.0 under BOTH QuadraticEnergy and EulerBased!
+        graph.nodes[1].base_credence = 0.0;
+        let ko_qem = solve_gradual(
+            &graph,
+            &GradualSolverConfig {
+                semantics: GradualSemantics::QuadraticEnergy,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let ko_euler = solve_gradual(
+            &graph,
+            &GradualSolverConfig {
+                semantics: GradualSemantics::EulerBased,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!((ko_qem.node_acceptability["C"] - 0.0).abs() < 1e-6);
+        assert!((ko_euler.node_acceptability["C"] - 0.0).abs() < 1e-6);
+
+        // 2. Symmetric mutual attack cycle A (0.8) <-> B (0.8) converges cleanly to unique fixed points.
+        let cycle = ArgumentHypergraph {
+            passage_id: "cycle-multi-semantics".to_string(),
+            source_text: None,
+            nodes: vec![
+                PropositionNode {
+                    id: "A".to_string(),
+                    proposition: "A".to_string(),
+                    node_type: NodeType::Thesis,
+                    span: None,
+                    speaker: None,
+                    base_credence: 0.8,
+                },
+                PropositionNode {
+                    id: "B".to_string(),
+                    proposition: "B".to_string(),
+                    node_type: NodeType::Objection,
+                    span: None,
+                    speaker: None,
+                    base_credence: 0.8,
+                },
+            ],
+            support_hyperedges: vec![],
+            rebutting_attacks: vec![
+                RebuttingAttack {
+                    id: "R1".to_string(),
+                    attacker: "A".to_string(),
+                    target: "B".to_string(),
+                    weight: 1.0,
+                },
+                RebuttingAttack {
+                    id: "R2".to_string(),
+                    attacker: "B".to_string(),
+                    target: "A".to_string(),
+                    weight: 1.0,
+                },
+            ],
+            undercutting_attacks: vec![],
+        };
+
+        let cyc_qem = solve_gradual(
+            &cycle,
+            &GradualSolverConfig {
+                semantics: GradualSemantics::QuadraticEnergy,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(cyc_qem.converged);
+        let sq = cyc_qem.node_acceptability["A"];
+        // Verify fixed-point equation: s* = 0.8 / (1 + (s*)^2)
+        assert!((sq - (0.8 / (1.0 + sq * sq))).abs() < 1e-5);
+
+        let cyc_euler = solve_gradual(
+            &cycle,
+            &GradualSolverConfig {
+                semantics: GradualSemantics::EulerBased,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(cyc_euler.converged);
+        let se = cyc_euler.node_acceptability["A"];
+        // Verify Lambert-W fixed-point equation: s* = 0.8 * exp(-s*)
+        assert!((se - (0.8 * (-se).exp())).abs() < 1e-5);
     }
 }

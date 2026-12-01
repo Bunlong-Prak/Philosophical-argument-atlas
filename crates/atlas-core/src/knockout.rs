@@ -1,4 +1,4 @@
-use crate::gradual::{solve_df_quad, GradualSolverConfig};
+use crate::gradual::{solve_gradual, GradualSolverConfig};
 use crate::model::{ArgumentHypergraph, HypergraphError, NodeType};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -64,7 +64,7 @@ pub fn find_minimal_knockouts(
         });
     }
 
-    let baseline_eval = solve_df_quad(graph, &config.solver_config)?;
+    let baseline_eval = solve_gradual(graph, &config.solver_config)?;
     let baseline_acceptability = baseline_eval.node_acceptability[&config.target_node_id];
 
     if baseline_acceptability <= config.collapse_threshold {
@@ -117,7 +117,7 @@ pub fn find_minimal_knockouts(
                     credence_cost += cand.original_credence;
                 }
 
-                let eval = solve_df_quad(&working_graph, &config.solver_config)?;
+                let eval = solve_gradual(&working_graph, &config.solver_config)?;
                 let post_acceptability = eval.node_acceptability[&config.target_node_id];
 
                 // Restore original base credences immediately.
