@@ -13,7 +13,11 @@ from pydantic import BaseModel
 from .schemas import ArgumentHypergraph
 
 
+GradualSemanticsName = Literal["df_quad", "quadratic_energy", "euler_based"]
+
+
 class GradualEvaluation(BaseModel):
+    semantics: GradualSemanticsName = "df_quad"
     node_acceptability: dict[str, float]
     hyperedge_transmission: dict[str, float]
     iterations: int
@@ -76,6 +80,7 @@ class AtlasRustBridge:
         strict_spans: bool = True,
         threshold: float = 0.50,
         t_norm: Literal["godel", "product"] = "godel",
+        semantics: GradualSemanticsName = "df_quad",
     ) -> SolverReport:
         cmd = self._command_prefix() + [
             "solve",
@@ -84,6 +89,8 @@ class AtlasRustBridge:
             str(threshold),
             "--t-norm",
             t_norm,
+            "--semantics",
+            semantics,
         ]
         if strict_spans:
             cmd.append("--strict-spans")
@@ -108,6 +115,7 @@ class AtlasRustBridge:
         strict_spans: bool = True,
         threshold: float = 0.50,
         t_norm: Literal["godel", "product"] = "godel",
+        semantics: GradualSemanticsName = "df_quad",
     ) -> SolverReport:
         cmd = self._command_prefix() + [
             "solve",
@@ -116,6 +124,8 @@ class AtlasRustBridge:
             str(threshold),
             "--t-norm",
             t_norm,
+            "--semantics",
+            semantics,
         ]
         if strict_spans:
             cmd.append("--strict-spans")
@@ -157,8 +167,13 @@ class AtlasRustBridge:
         finally:
             tmp_path.unlink(missing_ok=True)
 
-    def inspect_file(self, path: Path, strict_spans: bool = True) -> SolverReport:
-        cmd = self._command_prefix() + ["inspect", str(path), "--json"]
+    def inspect_file(
+        self,
+        path: Path,
+        strict_spans: bool = True,
+        semantics: GradualSemanticsName = "df_quad",
+    ) -> SolverReport:
+        cmd = self._command_prefix() + ["inspect", str(path), "--json", "--semantics", semantics]
         if strict_spans:
             cmd.append("--strict-spans")
         proc = subprocess.run(

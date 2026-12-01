@@ -20,7 +20,7 @@ from .extractor import (
 )
 from .graph_aligner import BipartiteGraphAligner, HypergraphAlignmentReport
 from .nli_enthymeme import AbductiveNLIScorer, EnthymemeScoreBreakdown
-from .rust_bridge import AtlasRustBridge, RustBridgeError, SolverReport
+from .rust_bridge import AtlasRustBridge, GradualSemanticsName, RustBridgeError, SolverReport
 from .schemas import ArgumentHypergraph
 
 
@@ -47,6 +47,7 @@ class SolveRequest(BaseModel):
     strict_spans: bool = True
     threshold: float = Field(default=0.50, ge=0.0, le=1.0)
     t_norm: Literal["godel", "product"] = "godel"
+    semantics: GradualSemanticsName = "df_quad"
 
 
 class SolveArgdownRequest(BaseModel):
@@ -54,6 +55,7 @@ class SolveArgdownRequest(BaseModel):
     strict_spans: bool = True
     threshold: float = Field(default=0.50, ge=0.0, le=1.0)
     t_norm: Literal["godel", "product"] = "godel"
+    semantics: GradualSemanticsName = "df_quad"
 
 
 class EnthymemeScoreRequest(BaseModel):
@@ -245,6 +247,7 @@ def create_app(
                 strict_spans=req.strict_spans,
                 threshold=req.threshold,
                 t_norm=req.t_norm,
+                semantics=req.semantics,
             )
         except RustBridgeError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -257,6 +260,7 @@ def create_app(
                 strict_spans=req.strict_spans,
                 threshold=req.threshold,
                 t_norm=req.t_norm,
+                semantics=req.semantics,
             )
         except RustBridgeError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -271,6 +275,7 @@ def create_app(
                 strict_spans=req.strict_spans and bool(graph.source_text),
                 threshold=req.threshold,
                 t_norm=req.t_norm,
+                semantics=req.semantics,
             )
             return PassageDetail(
                 passage_id=graph.passage_id,

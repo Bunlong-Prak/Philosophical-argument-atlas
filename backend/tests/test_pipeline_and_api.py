@@ -179,6 +179,31 @@ def test_fastapi_endpoints_corpus_solve_and_align() -> None:
     assert parsed_resp.status_code == 200
     assert parsed_resp.json()["passage_id"] == "kant-third-antinomy"
 
+    # Multi-semantics check on /solve (quadratic_energy and euler_based converge cleanly).
+    qem_resp = client.post(
+        "/solve",
+        json={
+            "hypergraph": kant_data["hypergraph"],
+            "strict_spans": True,
+            "semantics": "quadratic_energy",
+        },
+    )
+    assert qem_resp.status_code == 200
+    assert qem_resp.json()["gradual_df_quad"]["semantics"] == "quadratic_energy"
+    assert qem_resp.json()["gradual_df_quad"]["converged"] is True
+
+    euler_resp = client.post(
+        "/solve",
+        json={
+            "hypergraph": kant_data["hypergraph"],
+            "strict_spans": True,
+            "semantics": "euler_based",
+        },
+    )
+    assert euler_resp.status_code == 200
+    assert euler_resp.json()["gradual_df_quad"]["semantics"] == "euler_based"
+    assert euler_resp.json()["gradual_df_quad"]["converged"] is True
+
     # Cloud extract returns clean 503 when API key is missing.
     assert LLMConfig(provider="groq").resolved_model() == "llama-3.3-70b-versatile"
     extract_resp = client.post(
