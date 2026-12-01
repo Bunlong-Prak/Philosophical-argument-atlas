@@ -1,4 +1,4 @@
-"""Tests for the expanded 6-passage PhilArgs corpus and Bipartite Semantic Graph Aligner."""
+"""Tests for the PhilArgs-16 global philosophy corpus and Bipartite Semantic Graph Aligner."""
 
 from pathlib import Path
 
@@ -35,7 +35,7 @@ def _bow_hash_embed(texts: list[str], dim: int = 128) -> np.ndarray:
 def test_expanded_corpus_covers_rebuttals_undercutters_and_antinomy_cycles() -> None:
     bridge = AtlasRustBridge(repo_root=REPO_ROOT)
     files = sorted(PHIL_ARGS_DIR.glob("*.argdown"))
-    assert len(files) >= 12
+    assert len(files) >= 16
 
     reports = {
         path.stem: bridge.solve(bridge.load_argdown(path), strict_spans=True)
@@ -89,6 +89,17 @@ def test_expanded_corpus_covers_rebuttals_undercutters_and_antinomy_cycles() -> 
     assert zhuangzi.dung_semantics.grounded_labels["O_hui"] == "out"
     assert zhuangzi.dung_semantics.grounded_labels["C"] == "in"
     assert zhuangzi.gradual_df_quad.node_acceptability["C"] > 0.75
+
+    # Global traditions (Nagarjuna, Ibn Sina, Locke, Mencius): strict spans & [E1] #1 knockout.
+    for stem in (
+        "13_nagarjuna_emptiness_causation",
+        "14_ibn_sina_floating_man",
+        "15_locke_personal_identity",
+        "16_mencius_four_sprouts",
+    ):
+        rep = reports[stem]
+        assert rep.dung_semantics.grounded_labels["C"] == "in"
+        assert rep.minimal_knockouts[0].removed_node_ids == ["E1"]
 
 
 def test_bipartite_graph_aligner_handles_renamed_ids_and_structural_divergences() -> None:
@@ -222,7 +233,7 @@ def test_bipartite_graph_aligner_handles_renamed_ids_and_structural_divergences(
 def test_hermeneutic_lenses_strict_spans_solver_and_divergence() -> None:
     bridge = AtlasRustBridge(repo_root=REPO_ROOT)
     lens_files = sorted(LENSES_DIR.glob("*.argdown"))
-    assert len(lens_files) >= 6
+    assert len(lens_files) >= 8
 
     solved_lenses = {
         path.stem: bridge.solve(bridge.load_argdown(path), strict_spans=True)
@@ -253,3 +264,12 @@ def test_hermeneutic_lenses_strict_spans_solver_and_divergence() -> None:
     free_will = solved_lenses["11_epicurus_free_will_lens"]
     assert free_will.dung_semantics.grounded_labels["C"] == "out"
     assert free_will.gradual_df_quad.node_acceptability["C"] < 0.30
+
+    # Reid Brave Officer & Xunzi Acquired Artifice lenses overturn Locke and Mencius.
+    reid = solved_lenses["15_locke_reid_brave_officer_lens"]
+    assert reid.dung_semantics.grounded_labels["C"] == "out"
+    assert reid.gradual_df_quad.node_acceptability["C"] < 0.10
+
+    xunzi = solved_lenses["16_mencius_xunzi_artifice_lens"]
+    assert xunzi.dung_semantics.grounded_labels["C"] == "out"
+    assert xunzi.gradual_df_quad.node_acceptability["C"] < 0.10

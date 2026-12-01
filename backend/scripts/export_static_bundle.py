@@ -1,4 +1,4 @@
-"""Exports PhilArgs-12, Hermeneutic Lenses, and BGE similarity matrices to `web/public/corpus-bundle.json`."""
+"""Exports PhilArgs-16, Hermeneutic Lenses, and BGE similarity vectors to `web/public/corpus-bundle.json`."""
 
 from __future__ import annotations
 
