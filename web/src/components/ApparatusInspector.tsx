@@ -2,6 +2,7 @@
 
 import React from "react";
 import { RotateCcw, Zap } from "lucide-react";
+import { SensitivityCurve } from "@/components/SensitivityCurve";
 import type {
   ArgumentHypergraph,
   GradualSemantics,
@@ -277,6 +278,15 @@ export function ApparatusInspector({
           </div>
         )}
       </div>
+
+      <SensitivityCurve
+        graph={graph}
+        report={report}
+        adjustableNodes={adjustableNodes}
+        activeNodeId={activeNodeId}
+        tNorm={tNorm}
+        semantics={semantics}
+      />
 
       <div
         style={{
