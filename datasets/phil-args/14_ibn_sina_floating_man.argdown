@@ -1,0 +1,14 @@
+---
+passage_id: ibn-sina-floating-man
+source_text: "Suppose a human being were created all at once, suspended in empty air with limbs separated and vision veiled so that no sensory organ touches or perceives any part of the body. Even in this complete absence of bodily sensation, that person would still affirm the existence of his own self without hesitation. Yet he would not affirm the existence of his limbs, internal organs, or any external body. Because he is certain of his self while doubting every part of his body, the essence of the soul must be distinct from the body."
+---
+
+# Propositions
+[P1]: Suppose a fully formed human floats in empty air completely deprived of all bodily sensation. {type: counterfactual_assumption, credence: 0.9200, speaker: "Ibn Sina", span: 0..177, quote: "Suppose a human being were created all at once, suspended in empty air with limbs separated and vision veiled so that no sensory organ touches or perceives any part of the body."}
+[P2]: Even without sensory contact, the suspended person immediately affirms the existence of his own self. {type: explicit_premise, credence: 0.9000, speaker: "Ibn Sina", span: 178..309, quote: "Even in this complete absence of bodily sensation, that person would still affirm the existence of his own self without hesitation."}
+[P3]: In that state, the suspended person does not affirm the existence of his limbs, organs, or physical body. {type: explicit_premise, credence: 0.8800, speaker: "Ibn Sina", span: 310..400, quote: "Yet he would not affirm the existence of his limbs, internal organs, or any external body."}
+[E1]: If one essence can be affirmed with certainty while another is wholly unaffirmed and doubtable, the two essences cannot be identical. {type: enthymeme, credence: 0.7400, speaker: "Ibn Sina (Implicit)"}
+[C]: Therefore, the essence of the self (soul) is distinct from the physical body. {type: thesis, credence: 0.0000, speaker: "Ibn Sina", span: 474..529, quote: "the essence of the soul must be distinct from the body."}
+
+# Support Hyperedges
+<H1>: [P1] & [P2] & [P3] & [E1] +> [C] {weight: 0.9400, scheme: modus_ponens}
