@@ -1,6 +1,6 @@
 use atlas_core::argdown::parse_argdown;
 use atlas_core::dung::solve_hypergraph_dung;
-use atlas_core::gradual::{solve_df_quad, ConjunctiveNorm, GradualSolverConfig};
+use atlas_core::gradual::{solve_gradual, ConjunctiveNorm, GradualSemantics, GradualSolverConfig};
 use atlas_core::knockout::{find_minimal_knockouts, KnockoutConfig};
 use atlas_core::model::{ArgumentHypergraph, NodeType};
 use std::cell::RefCell;
@@ -16,22 +16,32 @@ fn set_last_result(text: String) {
     });
 }
 
+fn semantics_from_code(code: u32) -> GradualSemantics {
+    match code {
+        1 => GradualSemantics::QuadraticEnergy,
+        2 => GradualSemantics::EulerBased,
+        _ => GradualSemantics::DfQuad,
+    }
+}
+
 fn evaluate_to_report_json(
     graph: &ArgumentHypergraph,
     strict_spans: bool,
     collapse_threshold: f64,
     t_norm: ConjunctiveNorm,
+    semantics: GradualSemantics,
 ) -> Result<serde_json::Value, String> {
     graph
         .validate(strict_spans)
         .map_err(|e| format!("Validation Error in '{}': {e}", graph.passage_id))?;
 
     let gradual_cfg = GradualSolverConfig {
+        semantics,
         t_norm,
         ..Default::default()
     };
     let gradual_eval =
-        solve_df_quad(graph, &gradual_cfg).map_err(|e| format!("Gradual solver error: {e}"))?;
+        solve_gradual(graph, &gradual_cfg).map_err(|e| format!("Gradual solver error: {e}"))?;
     let dung_eval =
         solve_hypergraph_dung(graph).map_err(|e| format!("Dung solver error: {e}"))?;
 
@@ -97,7 +107,7 @@ pub extern "C" fn atlas_result_len() -> usize {
     LAST_RESULT.with(|cell| cell.borrow().len())
 }
 
-/// Solves a JSON-serialized `ArgumentHypergraph` in-memory.
+/// Solves a JSON-serialized `ArgumentHypergraph` in-memory under DF-QuAD semantics.
 /// Returns `0` on success (JSON `SolverReport` in result buffer) or `1` on error.
 ///
 /// # Safety
@@ -109,6 +119,23 @@ pub unsafe extern "C" fn atlas_solve_json(
     strict_spans: u32,
     threshold: f64,
     use_product: u32,
+) -> i32 {
+    atlas_solve_json_v2(in_ptr, in_len, strict_spans, threshold, use_product, 0)
+}
+
+/// Solves a JSON-serialized `ArgumentHypergraph` in-memory with selectable gradual semantics
+/// (`0 = df_quad`, `1 = quadratic_energy`, `2 = euler_based`).
+///
+/// # Safety
+/// `in_ptr` must point to `in_len` readable bytes of UTF-8 text.
+#[no_mangle]
+pub unsafe extern "C" fn atlas_solve_json_v2(
+    in_ptr: *const u8,
+    in_len: usize,
+    strict_spans: u32,
+    threshold: f64,
+    use_product: u32,
+    semantics_code: u32,
 ) -> i32 {
     let bytes = if in_len == 0 {
         &[]
@@ -134,8 +161,9 @@ pub unsafe extern "C" fn atlas_solve_json(
     } else {
         ConjunctiveNorm::GodelMinimum
     };
+    let semantics = semantics_from_code(semantics_code);
 
-    match evaluate_to_report_json(&graph, strict_spans != 0, threshold, norm) {
+    match evaluate_to_report_json(&graph, strict_spans != 0, threshold, norm, semantics) {
         Ok(val) => {
             set_last_result(val.to_string());
             0
@@ -147,7 +175,7 @@ pub unsafe extern "C" fn atlas_solve_json(
     }
 }
 
-/// Parses raw `.argdown` text and solves it in-memory.
+/// Parses raw `.argdown` text and solves it in-memory under DF-QuAD semantics.
 /// Returns `0` on success (JSON `PassageDetail` in result buffer) or `1` on error.
 ///
 /// # Safety
@@ -159,6 +187,23 @@ pub unsafe extern "C" fn atlas_parse_argdown(
     strict_spans: u32,
     threshold: f64,
     use_product: u32,
+) -> i32 {
+    atlas_parse_argdown_v2(in_ptr, in_len, strict_spans, threshold, use_product, 0)
+}
+
+/// Parses raw `.argdown` text and solves it with selectable gradual semantics
+/// (`0 = df_quad`, `1 = quadratic_energy`, `2 = euler_based`).
+///
+/// # Safety
+/// `in_ptr` must point to `in_len` readable bytes of UTF-8 text.
+#[no_mangle]
+pub unsafe extern "C" fn atlas_parse_argdown_v2(
+    in_ptr: *const u8,
+    in_len: usize,
+    strict_spans: u32,
+    threshold: f64,
+    use_product: u32,
+    semantics_code: u32,
 ) -> i32 {
     let bytes = if in_len == 0 {
         &[]
@@ -185,8 +230,9 @@ pub unsafe extern "C" fn atlas_parse_argdown(
     } else {
         ConjunctiveNorm::GodelMinimum
     };
+    let semantics = semantics_from_code(semantics_code);
 
-    match evaluate_to_report_json(&graph, check_strict, threshold, norm) {
+    match evaluate_to_report_json(&graph, check_strict, threshold, norm, semantics) {
         Ok(report) => {
             let detail = serde_json::json!({
                 "passage_id": graph.passage_id,
@@ -245,7 +291,6 @@ source_text: "I think, therefore I am."
             let g_buf = atlas_alloc(g_bytes.len());
             std::ptr::copy_nonoverlapping(g_bytes.as_ptr(), g_buf, g_bytes.len());
             let rc_prod = atlas_solve_json(g_buf, g_bytes.len(), 1, 0.5, 1);
-            atlas_dealloc(g_buf, g_bytes.len());
             assert_eq!(rc_prod, 0);
 
             let prod_slice = slice::from_raw_parts(atlas_result_ptr(), atlas_result_len());
@@ -254,6 +299,34 @@ source_text: "I think, therefore I am."
                 .as_f64()
                 .unwrap();
             assert!((prod_score - 0.72).abs() < 1e-6);
+
+            // Verify QuadraticEnergy (code=1) and EulerBased (code=2) via atlas_solve_json_v2.
+            let rc_qem = atlas_solve_json_v2(g_buf, g_bytes.len(), 1, 0.5, 0, 1);
+            assert_eq!(rc_qem, 0);
+            let qem_rep: serde_json::Value = serde_json::from_slice(slice::from_raw_parts(
+                atlas_result_ptr(),
+                atlas_result_len(),
+            ))
+            .unwrap();
+            assert_eq!(qem_rep["gradual_df_quad"]["semantics"], "quadratic_energy");
+            let qem_c = qem_rep["gradual_df_quad"]["node_acceptability"]["C"]
+                .as_f64()
+                .unwrap();
+            assert!((qem_c - (0.64 / 1.64)).abs() < 1e-6);
+
+            let rc_euler = atlas_solve_json_v2(g_buf, g_bytes.len(), 1, 0.5, 0, 2);
+            atlas_dealloc(g_buf, g_bytes.len());
+            assert_eq!(rc_euler, 0);
+            let euler_rep: serde_json::Value = serde_json::from_slice(slice::from_raw_parts(
+                atlas_result_ptr(),
+                atlas_result_len(),
+            ))
+            .unwrap();
+            assert_eq!(euler_rep["gradual_df_quad"]["semantics"], "euler_based");
+            let euler_c = euler_rep["gradual_df_quad"]["node_acceptability"]["C"]
+                .as_f64()
+                .unwrap();
+            assert!((euler_c - (1.0 - (-0.8_f64).exp())).abs() < 1e-6);
         }
     }
 }
