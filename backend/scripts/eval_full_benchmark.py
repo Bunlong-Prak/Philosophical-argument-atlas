@@ -1,7 +1,8 @@
-"""Comprehensive PhilArgs-12 empirical benchmark:
-1. Bipolar Hypergraph vs. Flat-Graph Knockout Sensitivity Ablation across all 12 passages.
-2. DeBERTa-v3 + BGE-small Enthymeme Non-Circularity & Tautology Filter Ablation.
-3. Hermeneutic Prism BGE-small Structural Alignment across all 6 rival lenses.
+"""PhilArgs-16 empirical benchmark:
+1. Bipolar Hypergraph vs. Flat-Graph Knockout Sensitivity Ablation across all 16 passages.
+2. Hermeneutic Prism BGE-small Structural Alignment across all 8 rival lenses.
+3. DeBERTa-v3 + BGE-small Enthymeme Non-Circularity & Tautology Filter Ablation.
+4. Multi-Semantics Comparison (DF-QuAD vs. Quadratic Energy vs. Euler-based) on PhilArgs-16.
 """
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ def main() -> None:
     bridge = AtlasRustBridge(repo_root=REPO_ROOT)
 
     print("=" * 108)
-    print(" PART 1: PHILARGS-12 HYPERGRAPH SOLVER & FLAT-GRAPH KNOCKOUT ABLATION")
+    print(f" PART 1: PHILARGS-{len(sorted(PHIL_ARGS_DIR.glob('*.argdown')))} HYPERGRAPH SOLVER & FLAT-GRAPH KNOCKOUT ABLATION")
     print("=" * 108)
 
     files = sorted(PHIL_ARGS_DIR.glob("*.argdown"))
@@ -110,7 +111,7 @@ def main() -> None:
     )
 
     print("\n" + "=" * 108)
-    print(" PART 2: HERMENEUTIC PRISM BGE-SMALL ALIGNMENT ACROSS 6 RIVAL LENSES (τ = 0.72)")
+    print(f" PART 2: HERMENEUTIC PRISM BGE-SMALL ALIGNMENT ACROSS {len(sorted(LENSES_DIR.glob('*.argdown')))} RIVAL LENSES (τ = 0.72)")
     print("=" * 108)
     aligner = BipartiteGraphAligner(embed_model_id="BAAI/bge-small-en-v1.5", similarity_threshold=0.72)
     exp_f1s: list[float] = []
@@ -227,6 +228,33 @@ def main() -> None:
             )
     print("-" * 108)
     print(f" Gold Enthymeme Top-1 Accuracy: {gold_top1}/{len(cases)} ({100.0 * gold_top1 / len(cases):.1f}%)")
+
+    print("\n" + "=" * 108)
+    print(f" PART 4: MULTI-SEMANTICS COMPARISON (DF-QuAD vs. QUADRATIC ENERGY vs. EULER-BASED) ON PHILARGS-{len(files)}")
+    print("=" * 108)
+    all_converged = 0
+    total_runs = 0
+    for path in files:
+        g = gold_graphs[bridge.load_argdown(path).passage_id]
+        r_df = gold_reports[g.passage_id]
+        r_qem = bridge.solve(g, strict_spans=True, semantics="quadratic_energy")
+        r_eul = bridge.solve(g, strict_spans=True, semantics="euler_based")
+        tid = r_df.thesis_id or "-"
+        s_df = r_df.gradual_df_quad.node_acceptability.get(tid, 0.0)
+        s_qem = r_qem.gradual_df_quad.node_acceptability.get(tid, 0.0)
+        s_eul = r_eul.gradual_df_quad.node_acceptability.get(tid, 0.0)
+        for rep in (r_df, r_qem, r_eul):
+            total_runs += 1
+            if rep.gradual_df_quad.converged:
+                all_converged += 1
+        print(
+            f" {g.passage_id:<32} | [{tid:<6}] DF-QuAD={s_df:.4f} | QEM={s_qem:.4f} | Euler={s_eul:.4f}"
+        )
+    print("-" * 108)
+    print(
+        f" Convergence across all 3 gradual semantics: {all_converged}/{total_runs} "
+        f"({100.0 * all_converged / max(1, total_runs):.1f}%)"
+    )
 
 
 if __name__ == "__main__":
