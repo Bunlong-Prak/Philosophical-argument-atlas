@@ -1,6 +1,6 @@
 use atlas_core::argdown::{parse_argdown, to_argdown};
 use atlas_core::dung::solve_hypergraph_dung;
-use atlas_core::gradual::{solve_df_quad, ConjunctiveNorm, GradualSolverConfig};
+use atlas_core::gradual::{solve_gradual, ConjunctiveNorm, GradualSemantics, GradualSolverConfig};
 use atlas_core::knockout::{find_minimal_knockouts, KnockoutConfig};
 use atlas_core::model::{ArgumentHypergraph, NodeType};
 use std::env;
@@ -11,13 +11,34 @@ use std::time::Instant;
 
 fn print_usage() {
     eprintln!(
-        "Argument Atlas CLI (Dialectica Engine v0.1.0)
+        "Argument Atlas CLI (Dialectica Engine v0.3.0)
 Usage:
-  atlas-cli inspect <path-to-.argdown-or-.json> [--strict-spans] [--json]
-  atlas-cli solve [--stdin | <path-to-.argdown-or-.json>] [--strict-spans] [--threshold <f64>] [--t-norm <godel|product>]
+  atlas-cli inspect <path-to-.argdown-or-.json> [--strict-spans] [--json] [--semantics <df_quad|quadratic_energy|euler_based>] [--t-norm <godel|product>]
+  atlas-cli solve [--stdin | <path-to-.argdown-or-.json>] [--strict-spans] [--threshold <f64>] [--t-norm <godel|product>] [--semantics <df_quad|quadratic_energy|euler_based>]
   atlas-cli convert <input-path> --to <argdown|json>
 "
     );
+}
+
+fn parse_semantics_flag(args: &[String]) -> Result<GradualSemantics, String> {
+    match parse_flag_value(args, "--semantics").unwrap_or("df_quad") {
+        "df_quad" => Ok(GradualSemantics::DfQuad),
+        "quadratic_energy" => Ok(GradualSemantics::QuadraticEnergy),
+        "euler_based" => Ok(GradualSemantics::EulerBased),
+        other => Err(format!(
+            "Unknown --semantics '{other}'. Expected 'df_quad', 'quadratic_energy', or 'euler_based'."
+        )),
+    }
+}
+
+fn parse_tnorm_flag(args: &[String]) -> Result<ConjunctiveNorm, String> {
+    match parse_flag_value(args, "--t-norm").unwrap_or("godel") {
+        "godel" => Ok(ConjunctiveNorm::GodelMinimum),
+        "product" => Ok(ConjunctiveNorm::Product),
+        other => Err(format!(
+            "Unknown --t-norm '{other}'. Expected 'godel' or 'product'."
+        )),
+    }
 }
 
 fn load_hypergraph_from_path(path: &str) -> Result<ArgumentHypergraph, String> {
@@ -47,6 +68,7 @@ fn evaluate_hypergraph(
     strict_spans: bool,
     collapse_threshold: f64,
     t_norm: ConjunctiveNorm,
+    semantics: GradualSemantics,
 ) -> Result<EvaluationReport, String> {
     graph
         .validate(strict_spans)
@@ -54,11 +76,12 @@ fn evaluate_hypergraph(
 
     let t0 = Instant::now();
     let gradual_cfg = GradualSolverConfig {
+        semantics,
         t_norm,
         ..Default::default()
     };
     let gradual_eval =
-        solve_df_quad(graph, &gradual_cfg).map_err(|e| format!("Gradual solver error: {e}"))?;
+        solve_gradual(graph, &gradual_cfg).map_err(|e| format!("Gradual solver error: {e}"))?;
     let dung_eval =
         solve_hypergraph_dung(graph).map_err(|e| format!("Dung solver error: {e}"))?;
 
@@ -117,13 +140,21 @@ fn main() {
             let input_path = args[2].as_str();
             let strict_spans = args.iter().any(|a| a == "--strict-spans");
             let output_json = args.iter().any(|a| a == "--json");
+            let semantics = parse_semantics_flag(&args).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                process::exit(1);
+            });
+            let t_norm = parse_tnorm_flag(&args).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                process::exit(1);
+            });
 
             let graph = load_hypergraph_from_path(input_path).unwrap_or_else(|e| {
                 eprintln!("Error: {e}");
                 process::exit(1);
             });
 
-            let report = evaluate_hypergraph(&graph, strict_spans, 0.50, ConjunctiveNorm::GodelMinimum)
+            let report = evaluate_hypergraph(&graph, strict_spans, 0.50, t_norm, semantics)
                 .unwrap_or_else(|e| {
                     eprintln!("{e}");
                     process::exit(1);
@@ -146,8 +177,9 @@ fn main() {
                 graph.undercutting_attacks.len()
             );
             println!(
-                " Solver Latency    : {} µs (DF-QuAD converged={} in {} iters, residual={:.2e})",
+                " Solver Latency    : {} µs ({:?} converged={} in {} iters, residual={:.2e})",
                 report.elapsed_us,
+                report.gradual_eval.semantics,
                 report.gradual_eval.converged,
                 report.gradual_eval.iterations,
                 report.gradual_eval.final_residual
@@ -222,14 +254,14 @@ fn main() {
                     })
                 })
                 .unwrap_or(0.50);
-            let t_norm = match parse_flag_value(&args, "--t-norm").unwrap_or("godel") {
-                "godel" => ConjunctiveNorm::GodelMinimum,
-                "product" => ConjunctiveNorm::Product,
-                other => {
-                    eprintln!("Unknown --t-norm '{other}'. Expected 'godel' or 'product'.");
-                    process::exit(1);
-                }
-            };
+            let t_norm = parse_tnorm_flag(&args).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                process::exit(1);
+            });
+            let semantics = parse_semantics_flag(&args).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                process::exit(1);
+            });
 
             let graph = if use_stdin {
                 let mut buf = String::new();
@@ -259,7 +291,7 @@ fn main() {
                 process::exit(1);
             };
 
-            let report = evaluate_hypergraph(&graph, strict_spans, threshold, t_norm)
+            let report = evaluate_hypergraph(&graph, strict_spans, threshold, t_norm, semantics)
                 .unwrap_or_else(|e| {
                     eprintln!("{e}");
                     process::exit(1);
