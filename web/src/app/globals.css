@@ -693,3 +693,33 @@ input[type="range"].atlas-slider:focus-visible {
   line-height: 1.4;
   color: var(--ink-secondary);
 }
+
+/* Offline .argdown and JSON Export Bar (SourceReader) */
+.source-export-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block-start: 1.15rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid var(--rule-hairline);
+}
+
+.source-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-inline-size: 24px;
+  min-block-size: 32px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper-card);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.source-export-btn:hover {
+  border-color: var(--cobalt);
+  color: var(--cobalt);
+}

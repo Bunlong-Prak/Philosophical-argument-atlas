@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Eye, EyeOff, FileText } from "lucide-react";
+import { Download, Eye, EyeOff, FileText } from "lucide-react";
+import { downloadTextFile, serializeGraphToArgdown } from "@/lib/exportGraph";
 import type { ArgumentHypergraph, PropositionNode, SolverReport } from "@/lib/types";
 
 interface SourceReaderProps {
@@ -98,6 +99,31 @@ export function SourceReader({
     }
     return Array.from(set);
   }, [graph.nodes]);
+
+  const liveArgdown = useMemo(() => {
+    try {
+      return serializeGraphToArgdown(graph);
+    } catch {
+      return argdownText;
+    }
+  }, [graph, argdownText]);
+
+  const handleDownloadArgdown = () => {
+    downloadTextFile(
+      `${graph.passage_id}.argdown`,
+      liveArgdown || argdownText,
+      "text/plain;charset=utf-8",
+    );
+  };
+
+  const handleDownloadJson = () => {
+    const payload = JSON.stringify({ hypergraph: graph, report }, null, 2);
+    downloadTextFile(
+      `${graph.passage_id}.json`,
+      payload,
+      "application/json;charset=utf-8",
+    );
+  };
 
   return (
     <section className="pane-reader" aria-labelledby="reader-heading">
@@ -264,8 +290,27 @@ export function SourceReader({
         )}
       </div>
 
-      {argdownText && (
-        <details style={{ marginBlockStart: "1.25rem" }}>
+      <div className="source-export-row">
+        <button
+          type="button"
+          className="source-export-btn"
+          onClick={handleDownloadArgdown}
+        >
+          <Download size={13} aria-hidden="true" />
+          Export .argdown
+        </button>
+        <button
+          type="button"
+          className="source-export-btn"
+          onClick={handleDownloadJson}
+        >
+          <Download size={13} aria-hidden="true" />
+          Export JSON
+        </button>
+      </div>
+
+      {(liveArgdown || argdownText) && (
+        <details style={{ marginBlockStart: "0.75rem" }}>
           <summary
             style={{
               display: "inline-flex",
@@ -282,6 +327,9 @@ export function SourceReader({
             Inspect .argdown source
           </summary>
           <pre
+            role="region"
+            aria-label="Argdown source code"
+            tabIndex={0}
             className="tabular-data"
             style={{
               marginBlockStart: "0.5rem",
@@ -295,7 +343,7 @@ export function SourceReader({
               whiteSpace: "pre-wrap",
             }}
           >
-            {argdownText}
+            <code>{liveArgdown || argdownText}</code>
           </pre>
         </details>
       )}
