@@ -1,0 +1,14 @@
+---
+passage_id: sextus-agrippa-trilemma
+source_text: "Every claim offered to establish knowledge must either rest on an unproven dogmatic assumption, appeal to an infinite regress of prior reasons, or argue in a circle by relying on the very claim it seeks to prove. A bare assumption grants no justification because its opposite may equally be asserted. An infinite regress never reaches a starting point, and circular reasoning begs the question by presuming what is disputed. Therefore no dogmatic claim achieves final rational justification, and the skeptic must suspend judgment."
+---
+
+# Propositions
+[P1]: A bare unproven assumption grants no justification because its opposite can equally be asserted. {type: explicit_premise, credence: 0.9000, speaker: "Sextus Empiricus", span: 213..300, quote: "A bare assumption grants no justification because its opposite may equally be asserted."}
+[P2]: An infinite regress of supporting reasons never reaches a foundational starting point. {type: explicit_premise, credence: 0.9200, speaker: "Sextus Empiricus", span: 301..351, quote: "An infinite regress never reaches a starting point"}
+[P3]: Circular reasoning begs the question by presuming the very claim under dispute. {type: explicit_premise, credence: 0.9400, speaker: "Sextus Empiricus", span: 357..424, quote: "circular reasoning begs the question by presuming what is disputed."}
+[E1]: Every possible attempt to justify a knowledge claim must fall into one of Agrippa's three horns (assumption, regress, or circle). {type: enthymeme, credence: 0.7800, speaker: "Sextus Empiricus (Implicit)"}
+[C]: Therefore no dogmatic claim achieves final rational justification, and the skeptic must suspend judgment (epoche). {type: thesis, credence: 0.0000, speaker: "Sextus Empiricus", span: 425..530, quote: "Therefore no dogmatic claim achieves final rational justification, and the skeptic must suspend judgment."}
+
+# Support Hyperedges
+<H1>: [P1] & [P2] & [P3] & [E1] +> [C] {weight: 0.9500, scheme: modus_tollens}

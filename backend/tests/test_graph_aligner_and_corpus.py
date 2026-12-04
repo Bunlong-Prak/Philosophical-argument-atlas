@@ -35,7 +35,7 @@ def _bow_hash_embed(texts: list[str], dim: int = 128) -> np.ndarray:
 def test_expanded_corpus_covers_rebuttals_undercutters_and_antinomy_cycles() -> None:
     bridge = AtlasRustBridge(repo_root=REPO_ROOT)
     files = sorted(PHIL_ARGS_DIR.glob("*.argdown"))
-    assert len(files) >= 16
+    assert len(files) >= 17
 
     reports = {
         path.stem: bridge.solve(bridge.load_argdown(path), strict_spans=True)
@@ -90,12 +90,13 @@ def test_expanded_corpus_covers_rebuttals_undercutters_and_antinomy_cycles() -> 
     assert zhuangzi.dung_semantics.grounded_labels["C"] == "in"
     assert zhuangzi.gradual_df_quad.node_acceptability["C"] > 0.75
 
-    # Global traditions (Nagarjuna, Ibn Sina, Locke, Mencius): strict spans & [E1] #1 knockout.
+    # Global traditions (Nagarjuna, Ibn Sina, Locke, Mencius, Sextus): strict spans & [E1] #1 knockout.
     for stem in (
         "13_nagarjuna_emptiness_causation",
         "14_ibn_sina_floating_man",
         "15_locke_personal_identity",
         "16_mencius_four_sprouts",
+        "17_sextus_agrippa_trilemma",
     ):
         rep = reports[stem]
         assert rep.dung_semantics.grounded_labels["C"] == "in"
