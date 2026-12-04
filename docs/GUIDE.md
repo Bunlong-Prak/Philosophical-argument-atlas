@@ -94,6 +94,7 @@ You can run `cd web && npm run dev` on its own (zero-backend Wasm mode) or along
 - **Left pane (`SourceReader`):** Displays the primary passage with clickable quote underlines (`[P1]`, `[C]`), dashed amber cards for unspoken assumptions (`[E1]`), and **Export .argdown** / **Export JSON** buttons that save your live edited slider values offline.
 - **Center pane (`HypergraphCanvas`):** Draws propositions and conjunctive `<H>` gates via ELK and React Flow. Knock out an assumption and watch its gate flip to `SEVERED`.
 - **Right pane (`ApparatusInspector`):** Drag credence sliders (`0.00` to `1.00`) at 60fps via `atlas-wasm`, inspect the live **Tipping Curve** chart (sweeping the hovered or selected premise across `0.0` to `1.0` in under 1 ms), click **Test** on any **Minimal Knockout**, switch between **DF-QuAD**, **Quadratic Energy**, and **Euler-based** semantics (plus **Godel min** / **Product** T-norms), and click **Share state** in the top header to copy a counterfactual URL (`?passage=pascal-wager&sem=euler_based&c=E1:0.00`).
+- **Keyboard shortcuts:** Press `1`, `2`, or `3` to jump between tabs, `e` to show or hide enthymemes, `r` to reset sliders, and `?` (or click **Keys** in the header) to open the shortcuts dialog.
 
 ### Tab 2: Hermeneutic Prism
 - Compare **Reading A** and **Reading B** across all 8 rival philosophical lenses (including Thomas Reid's *Brave Officer* critique of Locke and Xunzi's *Acquired Artifice* critique of Mencius).
@@ -106,7 +107,7 @@ You can run `cd web && npm run dev` on its own (zero-backend Wasm mode) or along
 ## 5. Talking to the Python API
 
 Start FastAPI on port `8000` (`make dev-api`) and open interactive Swagger docs at `http://127.0.0.1:8000/docs`:
-- `GET /passages` and `GET /passages/{id}` serve all 16 solved corpus passages.
+- `GET /passages` and `GET /passages/{id}` serve all 17 solved corpus passages (including Sextus Empiricus's *Agrippa's Trilemma*).
 - `GET /hermeneutic-lenses` serves all 8 rival philosophical lenses.
 - `POST /solve` and `POST /parse-argdown` run native Rust solving and `.argdown` parsing with selectable `semantics` (`df_quad`, `quadratic_energy`, `euler_based`) and `t_norm` (`godel`, `product`).
 - `POST /score-enthymemes` ranks candidate hidden assumptions with local `DeBERTa-v3`.

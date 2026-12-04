@@ -22,11 +22,7 @@ jobs:
           cargo build --release -p atlas-cli
           cargo build --release -p atlas-wasm --target wasm32-unknown-unknown
       - name: Verify strict character spans across all corpus & lens files
-        run: |
-          for f in datasets/phil-args/*.argdown datasets/hermeneutic-lenses/*.argdown; do
-            ./target/release/atlas-cli inspect "$f" --strict-spans >/dev/null
-            echo "Verified: $f"
-          done
+        run: ./target/release/atlas-cli validate datasets/phil-args datasets/hermeneutic-lenses --strict-spans
 
   python-backend:
     name: Python ML & FastAPI Suite

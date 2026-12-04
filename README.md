@@ -49,9 +49,9 @@ Reproduce every number below on your own machine with `make benchmark` ([eval_fu
 
 ![Hermeneutic Prism comparing Ivan Karamazov's Rebellion against a Teleological Theodicy lens](docs/assets/hermeneutic-prism.png)
 
-## The `PhilArgs-16` global philosophy corpus
+## The `PhilArgs` global philosophy corpus (`17` passages, `8` lenses)
 
-Every file in [datasets/phil-args](datasets/phil-args) uses public-domain texts or CC0 scholarly formulations and passes `--strict-spans` character-offset verification (`0` quote drift allowed). Paired rival readings live in [datasets/hermeneutic-lenses](datasets/hermeneutic-lenses).
+Every file in [datasets/phil-args](datasets/phil-args) uses public-domain texts or CC0 scholarly formulations and passes `atlas-cli validate --strict-spans` character-offset verification (`0` quote drift allowed). Paired rival readings live in [datasets/hermeneutic-lenses](datasets/hermeneutic-lenses).
 
 | # | Passage | Tradition & work | Dialectical structure tested | Baseline (`DF-QuAD` / `Euler` / `QEM`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -71,6 +71,7 @@ Every file in [datasets/phil-args](datasets/phil-args) uses public-domain texts 
 | `14` | [Ibn Sina: The Floating Man](datasets/phil-args/14_ibn_sina_floating_man.argdown) | Classical Islamic Philosophy (*Kitab al-Shifa*) | Sensory-deprivation thought experiment for mind-body dualism | `0.70` / `0.50` / `0.33` (`in`) |
 | `15` | [Locke: Personal Identity](datasets/phil-args/15_locke_personal_identity.argdown) | British Empiricism (*Essay* II.XXVII.9) | Consciousness continuity + Reid's Brave Officer transitivity lens | `0.71` / `0.51` / `0.34` (`in`) |
 | `16` | [Mencius: Child at the Well](datasets/phil-args/16_mencius_four_sprouts.argdown) | Classical Confucianism (*Mengzi* 2A6) | Innate moral compassion (*ren*) + Xunzi's acquired-artifice lens | `0.73` / `0.52` / `0.35` (`in`) |
+| `17` | [Sextus Empiricus: Agrippa's Trilemma](datasets/phil-args/17_sextus_agrippa_trilemma.argdown) | Pyrrhonian Skepticism (*Outlines* I.15) | Three-horn epistemic trilemma (assumption, regress, circularity) | `0.74` / `0.52` / `0.35` (`in`) |
 
 ![Zhuangzi and Huizi's Joy of Fish debate rendered as a Bipolar Argumentation Hypergraph](docs/assets/zhuangzi-joy-of-fish.png)
 
@@ -115,13 +116,16 @@ Open [http://localhost:3000](http://localhost:3000), or jump straight to a count
 Requires Rust `1.75+`, [uv](https://docs.astral.sh/uv/) with Python `3.11` to `3.13`, and Node.js `18+`. Local transformer models (`MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` and `BAAI/bge-small-en-v1.5`) fit comfortably in 8 GB of RAM on Apple Silicon or CPU.
 
 ```bash
-# Run all Rust (10 tests), Python (10 tests), and Next.js checks
+# Run all Rust (11 tests), Python (10 tests), and Next.js checks
 make test
 
-# Inspect Nagarjuna's tetralemma under Quadratic Energy semantics from the terminal
-cargo run --release -p atlas-cli -- inspect datasets/phil-args/13_nagarjuna_emptiness_causation.argdown --strict-spans --semantics quadratic_energy
+# Batch-validate every passage and lens file in ~5 milliseconds
+make validate
 
-# Run the full 4-part PhilArgs-16 ablation, lens alignment, NLI, and multi-semantics benchmark
+# Inspect Sextus Empiricus's Agrippa's Trilemma under Quadratic Energy semantics
+cargo run --release -p atlas-cli -- inspect datasets/phil-args/17_sextus_agrippa_trilemma.argdown --strict-spans --semantics quadratic_energy
+
+# Run the full 4-part ablation, lens alignment, NLI, and multi-semantics benchmark
 make benchmark
 
 # Start FastAPI (port 8000) for live DeBERTa-v3 NLI scoring and LLM raw-text extraction
@@ -155,7 +159,7 @@ make dev-api
 
 ## Contributing and citation
 
-Want to add Sextus Empiricus (*Agrippa's Trilemma*), Berkeley's *Master Argument*, or Nyaya five-member syllogisms? Follow the five-minute `.argdown` guide in [CONTRIBUTING.md](CONTRIBUTING.md).
+Want to add Berkeley's *Master Argument*, Leibniz's *Principle of Sufficient Reason*, or Nyaya five-member syllogisms? Follow the five-minute `.argdown` guide in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 If you use Argument Atlas or `PhilArgs-16` in academic work, see [CITATION.cff](CITATION.cff) (GitHub renders a **Cite this repository** button automatically).
 
