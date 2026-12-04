@@ -6,6 +6,7 @@ use atlas_core::model::{ArgumentHypergraph, NodeType};
 use std::env;
 use std::fs;
 use std::io::{self, Read};
+use std::path::{Path, PathBuf};
 use std::process;
 use std::time::Instant;
 
@@ -15,9 +16,38 @@ fn print_usage() {
 Usage:
   atlas-cli inspect <path-to-.argdown-or-.json> [--strict-spans] [--json] [--semantics <df_quad|quadratic_energy|euler_based>] [--t-norm <godel|product>]
   atlas-cli solve [--stdin | <path-to-.argdown-or-.json>] [--strict-spans] [--threshold <f64>] [--t-norm <godel|product>] [--semantics <df_quad|quadratic_energy|euler_based>]
+  atlas-cli validate <file-or-dir>... [--strict-spans] [--json]
   atlas-cli convert <input-path> --to <argdown|json>
 "
     );
+}
+
+fn collect_target_files(paths: &[String]) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    for raw in paths {
+        let p = Path::new(raw);
+        if !p.exists() {
+            return Err(format!("Path does not exist: '{raw}'"));
+        }
+        if p.is_dir() {
+            let mut dir_entries: Vec<PathBuf> = fs::read_dir(p)
+                .map_err(|e| format!("Failed to read directory '{raw}': {e}"))?
+                .filter_map(|entry| entry.ok().map(|e| e.path()))
+                .filter(|path| {
+                    path.is_file()
+                        && matches!(
+                            path.extension().and_then(|s| s.to_str()),
+                            Some("argdown") | Some("json")
+                        )
+                })
+                .collect();
+            dir_entries.sort();
+            files.extend(dir_entries);
+        } else {
+            files.push(p.to_path_buf());
+        }
+    }
+    Ok(files)
 }
 
 fn parse_semantics_flag(args: &[String]) -> Result<GradualSemantics, String> {
@@ -298,6 +328,114 @@ fn main() {
                 });
             println!("{}", serde_json::to_string(&report_to_json(&report)).unwrap());
         }
+        "validate" => {
+            let strict_spans = args.iter().any(|a| a == "--strict-spans");
+            let output_json = args.iter().any(|a| a == "--json");
+            let targets: Vec<String> = args[2..]
+                .iter()
+                .filter(|a| !a.starts_with("--"))
+                .cloned()
+                .collect();
+            if targets.is_empty() {
+                print_usage();
+                process::exit(1);
+            }
+
+            let files = collect_target_files(&targets).unwrap_or_else(|e| {
+                eprintln!("Error: {e}");
+                process::exit(1);
+            });
+            if files.is_empty() {
+                eprintln!("Error: No .argdown or .json files found in the given paths.");
+                process::exit(1);
+            }
+
+            let total_t0 = Instant::now();
+            let mut passed = 0usize;
+            let mut failures: Vec<serde_json::Value> = Vec::new();
+            let mut results: Vec<serde_json::Value> = Vec::new();
+
+            for path in &files {
+                let path_str = path.to_string_lossy().to_string();
+                let item_res = load_hypergraph_from_path(&path_str).and_then(|graph| {
+                    let rep = evaluate_hypergraph(
+                        &graph,
+                        strict_spans,
+                        0.50,
+                        ConjunctiveNorm::GodelMinimum,
+                        GradualSemantics::DfQuad,
+                    )?;
+                    Ok((graph, rep))
+                });
+
+                match item_res {
+                    Ok((graph, rep)) => {
+                        passed += 1;
+                        let tid = rep.thesis_id.clone().unwrap_or_else(|| "-".to_string());
+                        let score = rep
+                            .gradual_eval
+                            .node_acceptability
+                            .get(&tid)
+                            .copied()
+                            .unwrap_or(0.0);
+                        results.push(serde_json::json!({
+                            "file": path_str,
+                            "passage_id": graph.passage_id,
+                            "status": "ok",
+                            "nodes": graph.nodes.len(),
+                            "thesis_id": tid,
+                            "thesis_score": score,
+                            "elapsed_us": rep.elapsed_us,
+                        }));
+                        if !output_json {
+                            println!(
+                                "  [OK] {:<52} | {:>3} µs | {} nodes | [{}]={:.4}",
+                                path_str,
+                                rep.elapsed_us,
+                                graph.nodes.len(),
+                                tid,
+                                score
+                            );
+                        }
+                    }
+                    Err(err_msg) => {
+                        failures.push(serde_json::json!({
+                            "file": path_str,
+                            "status": "error",
+                            "error": err_msg,
+                        }));
+                        if !output_json {
+                            eprintln!("  [ERR] {path_str}: {err_msg}");
+                        }
+                    }
+                }
+            }
+
+            let total_us = total_t0.elapsed().as_micros();
+            if output_json {
+                let summary = serde_json::json!({
+                    "total_files": files.len(),
+                    "passed": passed,
+                    "failed": failures.len(),
+                    "total_microseconds": total_us,
+                    "results": results,
+                    "failures": failures,
+                });
+                println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+            } else {
+                println!(
+                    "Validated {}/{} files in {:.2} ms ({} errors)",
+                    passed,
+                    files.len(),
+                    (total_us as f64) / 1000.0,
+                    failures.len()
+                );
+            }
+
+            if !failures.is_empty() {
+                process::exit(1);
+            }
+        }
         "convert" => {
             if args.len() < 3 {
                 print_usage();
@@ -324,5 +462,18 @@ fn main() {
             print_usage();
             process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_collect_target_files_finds_sorted_corpus_files() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../datasets/phil-args");
+        let files = collect_target_files(&[dir.to_string_lossy().to_string()]).unwrap();
+        assert!(files.len() >= 16);
+        assert!(files.windows(2).all(|w| w[0] <= w[1]));
     }
 }
