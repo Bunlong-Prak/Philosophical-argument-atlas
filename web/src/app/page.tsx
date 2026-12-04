@@ -6,6 +6,7 @@ import { ApparatusInspector } from "@/components/ApparatusInspector";
 import { CustomLabPanel } from "@/components/CustomLabPanel";
 import { HermeneuticPrismPanel } from "@/components/HermeneuticPrismPanel";
 import { HypergraphCanvas } from "@/components/HypergraphCanvas";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { SourceReader } from "@/components/SourceReader";
 import { loadStaticCorpusBundle } from "@/lib/staticBundle";
 import { getAtlasWasm, solveGraphWasm } from "@/lib/wasmSolver";
@@ -67,6 +68,7 @@ export default function WorkbenchPage() {
   const [solverModeLabel, setSolverModeLabel] = useState<"Wasm" | "Rust">("Rust");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [copyTipText, setCopyTipText] = useState<string>("");
+  const [shortcutsToggleSignal, setShortcutsToggleSignal] = useState<number>(0);
 
   const solveAbortRef = useRef<AbortController | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -424,6 +426,39 @@ export default function WorkbenchPage() {
     [graph, tNorm, runLiveSolve],
   );
 
+  // Single-key Workbench shortcuts (ignored inside editable fields or with modifier keys).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "1") {
+        setActiveTab("workbench");
+      } else if (e.key === "2") {
+        setActiveTab("prism");
+      } else if (e.key === "3") {
+        setActiveTab("lab");
+      } else if (e.key === "e" || e.key === "E") {
+        setShowEnthymemes((v) => !v);
+      } else if (e.key === "r" || e.key === "R") {
+        handleResetAll();
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsToggleSignal((n) => n + 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleResetAll]);
+
   const activeNodeId = hoveredNodeId ?? selectedNodeId;
 
   const knockoutHighlightIds = useMemo(() => {
@@ -555,6 +590,7 @@ export default function WorkbenchPage() {
               {copyTipText}
             </span>
           </span>
+          <ShortcutsDialog openSignal={shortcutsToggleSignal} />
         </div>
       </header>
 
